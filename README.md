@@ -381,3 +381,4 @@ project’s machine learning models or pipeline.
 
 All preprocessing logic, model implementations, training workflows, evaluation procedures, and visualizations
 were designed, coded, and validated by me. I fully understand every part of the submitted codebase.
+# house-prices-capstone
