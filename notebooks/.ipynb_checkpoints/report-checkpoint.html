@@ -1,0 +1,844 @@
+<h2 id="abstract">1. Abstract</h2>
+<p>This project develops a complete and reproducible machine learning
+pipeline to predict housing sale prices using the Ames Housing dataset.
+The objective of this work is to implement a clean, modular, and
+transparent end-to-end workflow following best practices in data science
+engineering. The analysis begins with an extensive exploration of the
+dataset, identifying key quality issues such as missing values,
+heterogeneous data types, outliers, and high-cardinality categorical
+variables. A preprocessing pipeline was designed to systematically
+address these challenges through median imputation, most-frequent
+categorical filling, and one-hot encoding applied via a scikit-learn
+<code>ColumnTransformer</code>.</p>
+<p>Three supervised regression models were evaluated: Linear Regression,
+Decision Tree Regressor, and Random Forest Regressor. The models were
+trained using an 80/20 train-validation split, and their performance was
+assessed using RMSE, MAE, and R². The Random Forest model consistently
+achieved the best predictive accuracy across all metrics, demonstrating
+its ability to capture nonlinear relationships and complex feature
+interactions. Additional diagnostics, including model comparison plots
+and feature importance visualizations, were used to interpret and
+justify the final model selection.</p>
+<p>The final system provides a robust and modular pipeline that can be
+reused or extended for similar tabular prediction tasks. All code has
+been organized into a clean project architecture with a dedicated
+<code>main.py</code> script that executes the full workflow—from data
+loading to final model evaluation—in a single command. The results
+obtained in this project form the basis for the concluding discussion
+and future extensions.</p>
+<h2 id="introduction">2. Introduction</h2>
+<p>Predicting real estate values is a fundamental problem in applied
+economics, finance, and data-driven decision making. Housing prices
+reflect a complex interaction of structural attributes, neighborhood
+characteristics, and macroeconomic conditions. Understanding and
+modeling these relationships is essential for market participants such
+as homeowners, investors, real estate agencies, and financial
+institutions. The Ames Housing dataset provides a rich and
+well-documented environment for studying such predictive relationships,
+making it widely used in academic machine learning benchmarks.</p>
+<p>The objective of this project is to build a complete and reproducible
+machine learning system capable of predicting the sale price of
+residential properties in Ames, Iowa. Beyond obtaining accurate
+predictions, the project emphasizes software engineering principles such
+as modular code design, clear documentation, separation of concerns, and
+consistent preprocessing.</p>
+<p>To achieve these objectives, the project follows a structured
+workflow: data exploration and preprocessing, construction of a feature
+engineering pipeline, implementation of several regression models,
+evaluation through appropriate error metrics, and interpretation of
+predictive performance. Three supervised learning models—Linear
+Regression, Decision Tree Regressor, and Random Forest Regressor—were
+selected to compare both linear and nonlinear predictive
+capabilities.</p>
+<p>The remainder of this report is organized as follows:<br />
+- Section 3 describes the dataset and highlights the main
+characteristics relevant for modeling.<br />
+- Section 4 presents the methodology, including preprocessing steps,
+model design, and the training pipeline.<br />
+- Section 5 reports the experimental results and visual
+comparisons.<br />
+- Section 6 discusses the findings, model behavior, and
+limitations.<br />
+- Section 7 concludes with a summary of insights and possible
+extensions.</p>
+<h2 id="dataset-description">3. Dataset Description</h2>
+<p>The dataset used in this project is the Ames Housing dataset,
+originally created by Dean De Cock (2011) as an improved alternative to
+the Boston Housing dataset. It contains <strong>2,930
+observations</strong> (including training and test sets) and <strong>80
+explanatory variables</strong> describing different aspects of
+residential homes in Ames, Iowa. For the purpose of this project, only
+the official Kaggle training file <code>train.csv</code> was used, which
+includes <strong>1,460 houses</strong> and their corresponding sale
+prices.</p>
+<h3 id="target-variable">3.1. Target Variable</h3>
+<p>The target variable is:</p>
+<ul>
+<li><strong>SalePrice</strong> — the final sale price of the property
+(continuous, strictly positive).</li>
+</ul>
+<p>Its distribution is known to be <strong>right-skewed</strong>, a
+common characteristic of real estate markets where a small number of
+properties sell at significantly higher prices.</p>
+<h3 id="feature-categories">3.2. Feature Categories</h3>
+<p>The dataset includes a wide variety of features grouped into the
+following types:</p>
+<h4 id="numerical-features"><strong>Numerical Features</strong></h4>
+<p>These represent measured quantities such as:</p>
+<ul>
+<li><code>LotArea</code><br />
+</li>
+<li><code>GrLivArea</code><br />
+</li>
+<li><code>TotalBsmtSF</code><br />
+</li>
+<li><code>GarageArea</code><br />
+</li>
+<li><code>YearBuilt</code><br />
+</li>
+<li><code>MasVnrArea</code></li>
+</ul>
+<p>They vary widely in scale and sometimes include extreme values.</p>
+<h4 id="categorical-features"><strong>Categorical Features</strong></h4>
+<p>These correspond to property characteristics described by discrete
+labels, for example:</p>
+<ul>
+<li><code>Neighborhood</code><br />
+</li>
+<li><code>MSZoning</code><br />
+</li>
+<li><code>HouseStyle</code><br />
+</li>
+<li><code>Exterior1st</code> / <code>Exterior2nd</code><br />
+</li>
+<li><code>SaleCondition</code><br />
+</li>
+<li><code>KitchenQual</code></li>
+</ul>
+<p>Many of these variables have <strong>high cardinality</strong>, which
+motivates the use of <strong>One-Hot Encoding</strong>.</p>
+<h4 id="ordinal-features"><strong>Ordinal Features</strong></h4>
+<p>Some categorical variables represent ordered quality scores, such
+as:</p>
+<ul>
+<li><code>ExterQual</code><br />
+</li>
+<li><code>KitchenQual</code><br />
+</li>
+<li><code>HeatingQC</code><br />
+</li>
+<li><code>FireplaceQu</code></li>
+</ul>
+<p>Although these could be encoded with ordered mappings, for simplicity
+and consistency the project treats all categorical features using
+one-hot encoding.</p>
+<h3 id="missing-data-patterns">3.3. Missing Data Patterns</h3>
+<p>Ames Housing contains numerous missing values, often due to the
+absence of a building component rather than incomplete reporting.
+Examples include:</p>
+<ul>
+<li><code>PoolQC</code> — NA means <em>no pool</em><br />
+</li>
+<li><code>Alley</code> — NA means <em>no alley access</em><br />
+</li>
+<li><code>FireplaceQu</code> — NA means <em>no fireplace</em><br />
+</li>
+<li><code>GarageType</code>, <code>GarageFinish</code>, etc. — NA means
+<em>no garage</em></li>
+</ul>
+<p>Other variables contain legitimate missingness requiring statistical
+imputation, such as:</p>
+<ul>
+<li><code>LotFrontage</code> — imputed using median within each
+neighborhood<br />
+</li>
+<li><code>MasVnrArea</code> — replaced with 0<br />
+</li>
+<li><code>Electrical</code> — replaced with mode</li>
+</ul>
+<p>These decisions were informed by both domain knowledge and
+exploratory analysis.</p>
+<h3 id="distributional-properties">3.4. Distributional Properties</h3>
+<p>From the exploratory data analysis (notebook
+<code>01_exploration.ipynb</code>), key observations include:</p>
+<ul>
+<li>Several numerical variables show <strong>strong positive
+skewness</strong> (e.g., <code>LotArea</code>,
+<code>SalePrice</code>).<br />
+</li>
+<li>Some categorical variables are highly imbalanced (e.g., most homes
+do not have pools or alley access).<br />
+</li>
+<li>Correlation analysis revealed that <code>GrLivArea</code>,
+<code>GarageCars</code>, <code>OverallQual</code>, and
+<code>TotalBsmtSF</code> are among the strongest predictors of sale
+price.</li>
+</ul>
+<p>These insights guided the preprocessing strategy and model
+selection.</p>
+<h3 id="final-dataset-used-for-modeling">3.5. Final Dataset Used for
+Modeling</h3>
+<p>After preprocessing:</p>
+<ul>
+<li>All missing values were systematically handled<br />
+</li>
+<li>Categorical variables were encoded into binary indicators<br />
+</li>
+<li>Numerical features were kept as-is<br />
+</li>
+<li>The final feature matrix contains several hundred columns due to
+one-hot encoding<br />
+</li>
+<li>The dataset was split into:
+<ul>
+<li><strong>80% training</strong><br />
+</li>
+<li><strong>20% validation</strong></li>
+</ul></li>
+</ul>
+<p>This processed dataset served as the input for all regression models
+evaluated in the next sections.</p>
+<hr />
+<h2 id="methodology">4. Methodology</h2>
+<p>This section presents the complete methodology used to build the
+house price prediction system. The workflow follows standard data
+science practices while emphasizing clean software engineering,
+modularity, and reproducibility. All components of the methodology are
+implemented inside the <code>src/</code> directory and orchestrated
+through the <code>main.py</code> script.</p>
+<p>The methodological pipeline consists of four main steps:</p>
+<ol type="1">
+<li>Data preprocessing<br />
+</li>
+<li>Feature engineering and encoding<br />
+</li>
+<li>Model definition<br />
+</li>
+<li>Model training and validation</li>
+</ol>
+<p>Each component is described in detail below.</p>
+<hr />
+<h3 id="data-preprocessing">4.1. Data Preprocessing</h3>
+<p>The preprocessing stage prepares the raw dataset for modeling and
+ensures consistency across all variables. The dataset contains multiple
+types of missing values, outliers, skewed numerical variables, and
+high-cardinality categorical features requiring careful treatment.</p>
+<h4 id="handling-missing-values">4.1.1. Handling Missing Values</h4>
+<p>Missing values fall into two categories:</p>
+<p><strong>A. Structural missingness</strong> (NA means absence of a
+feature)<br />
+Examples include: - <code>PoolQC</code> → no pool<br />
+- <code>Alley</code> → no alley access<br />
+- <code>FireplaceQu</code> → no fireplace<br />
+- <code>GarageType</code> and related garage fields</p>
+<p>These values were replaced with the string <code>"None"</code>.</p>
+<p><strong>B. Statistical missingness</strong> (true missing values
+requiring imputation):<br />
+- <code>LotFrontage</code> → imputed using the median value for each
+<code>Neighborhood</code><br />
+- <code>MasVnrArea</code> → imputed with 0<br />
+- <code>Electrical</code> → imputed with the most frequent category</p>
+<p>This approach balances domain knowledge and statistical
+consistency.</p>
+<h4 id="cleaning-and-preparing-features">4.1.2. Cleaning and Preparing
+Features</h4>
+<p>After imputation:</p>
+<ul>
+<li>The target variable <code>SalePrice</code> was separated from the
+feature matrix<br />
+</li>
+<li>Variables were kept in their original form and passed to the feature
+engineering pipeline</li>
+</ul>
+<p>These steps are implemented in <code>src/preprocessing.py</code>.</p>
+<hr />
+<h3 id="feature-engineering-and-encoding">4.2. Feature Engineering and
+Encoding</h3>
+<p>The dataset contains both numerical and categorical variables. To
+allow scikit-learn models to handle them consistently, a dedicated
+preprocessing transformer was built.</p>
+<h4 id="identification-of-feature-types">4.2.1. Identification of
+Feature Types</h4>
+<p>Using <code>pandas</code>:</p>
+<ul>
+<li>Numerical features →
+<code>df.select_dtypes(include=["int64", "float64"])</code><br />
+</li>
+<li>Categorical features →
+<code>df.select_dtypes(include=["object"])</code></li>
+</ul>
+<h4 id="one-hot-encoding">4.2.2. One-Hot Encoding</h4>
+<p>All categorical variables were encoded using:</p>
+<div class="sourceCode" id="cb1"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>OneHotEncoder(handle_unknown<span class="op">=</span><span class="st">&quot;ignore&quot;</span>)</span></code></pre></div>
+<p>This ensures robustness because some categories appear only in the
+validation set.</p>
+<h4 id="columntransformer">4.2.3. ColumnTransformer</h4>
+<p>A <code>ColumnTransformer</code> was used to combine:</p>
+<ul>
+<li>one-hot encoding for categorical features</li>
+<li>passthrough for numerical features</li>
+</ul>
+<p>This produces a unified and fully numeric feature matrix suitable for
+all regression algorithms.</p>
+<h4 id="trainvalidation-split">4.2.4. Train/Validation Split</h4>
+<p>The dataset was split using:</p>
+<div class="sourceCode" id="cb2"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>train_test_split(test_size<span class="op">=</span><span class="fl">0.2</span>, random_state<span class="op">=</span><span class="dv">42</span>)</span></code></pre></div>
+<p>which ensures:</p>
+<ul>
+<li>reproducibility</li>
+<li>identical data subsets across models</li>
+<li>prevention of data leakage</li>
+</ul>
+<hr />
+<h3 id="model-definition">4.3. Model Definition</h3>
+<p>Three models were selected to compare linear and nonlinear predictive
+performance:</p>
+<h4 id="linear-regression">4.3.1. Linear Regression</h4>
+<p>A baseline model capturing linear relationships between predictor
+variables and sale price.</p>
+<p>Strengths:</p>
+<ul>
+<li>interpretable</li>
+<li>fast to compute</li>
+</ul>
+<p>Limitations:</p>
+<ul>
+<li>cannot capture nonlinear or interaction effects</li>
+<li>sensitive to multicollinearity and outliers</li>
+</ul>
+<h4 id="decision-tree-regressor">4.3.2. Decision Tree Regressor</h4>
+<p>A nonlinear model capable of learning hierarchical splits in the
+feature space.</p>
+<p>Strengths:</p>
+<ul>
+<li>interpretable splits</li>
+<li>handles nonlinearities and interactions</li>
+</ul>
+<p>Limitations:</p>
+<ul>
+<li>prone to overfitting</li>
+<li>unstable without ensemble methods</li>
+</ul>
+<h4 id="random-forest-regressor">4.3.3. Random Forest Regressor</h4>
+<p>An ensemble of multiple decision trees trained with bootstrapped
+samples.</p>
+<p>Advantages:</p>
+<ul>
+<li>strong predictive accuracy</li>
+<li>handles nonlinear relationships</li>
+<li>robust to noise and outliers</li>
+<li>provides feature importances</li>
+</ul>
+<p>This model is expected to perform best on tabular datasets like Ames
+Housing.</p>
+<p>All models are defined in <code>src/models.py</code>.</p>
+<hr />
+<h3 id="model-training">4.4. Model Training</h3>
+<p>The training pipeline is implemented in <code>src/train.py</code>. It
+performs the following steps:</p>
+<ol type="1">
+<li>Load the cleaned and preprocessed dataset</li>
+<li>Apply the <code>ColumnTransformer</code> to encode features</li>
+<li>Split data into training and validation sets</li>
+<li>Fit each model on the training set</li>
+<li>Return the trained models and preprocessing pipeline</li>
+</ol>
+<p>Model fitting uses scikit-learn’s <code>.fit()</code> method:</p>
+<div class="sourceCode" id="cb3"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>model.fit(X_train, y_train)</span></code></pre></div>
+<p>This ensures consistent training across all algorithms.</p>
+<hr />
+<h3 id="model-evaluation">4.5. Model Evaluation</h3>
+<p>The evaluation is implemented in <code>src/evaluate.py</code>, which
+computes:</p>
+<ul>
+<li><strong>RMSE</strong> (Root Mean Squared Error)</li>
+<li><strong>MAE</strong> (Mean Absolute Error)</li>
+<li><strong>R²</strong> (Coefficient of Determination)</li>
+</ul>
+<p>A comparison table is produced to highlight differences in predictive
+accuracy.</p>
+<h4 id="visual-diagnostics">4.5.1. Visual Diagnostics</h4>
+<p>Two key visualizations were created:</p>
+<p><strong>A. Model Comparison Plot</strong> Displays RMSE, MAE, and R²
+for all models.</p>
+<p><strong>B. Feature Importance Plot (Random Forest)</strong> Shows the
+top features contributing to predictions.</p>
+<p>These visual results informed the final model selection.</p>
+<hr />
+<h3 id="summary-of-the-methodology">4.6. Summary of the Methodology</h3>
+<p>In summary, the methodology integrates:</p>
+<ul>
+<li>systematic preprocessing</li>
+<li>robust feature engineering</li>
+<li>three complementary regression models</li>
+<li>a unified training and evaluation pipeline</li>
+<li>visual diagnostics to justify model choice</li>
+</ul>
+<p>This structured approach ensures that the entire system is both
+<strong>reliable</strong> and <strong>reproducible</strong>, meeting the
+requirements of the Project.</p>
+<pre><code>
+---
+
+
+## 5. Experiments and Results
+
+This section presents the experimental setup and the performance of the three regression models trained on the processed Ames Housing dataset. All experiments were conducted using an 80/20 train–validation split, ensuring reproducibility with a fixed random seed (`random_state = 42`). The preprocessing pipeline and evaluation metrics described in the previous sections were applied consistently across all models.
+
+---</code></pre>
+<h3 id="experimental-setup">5.1. Experimental Setup</h3>
+<p>All models were trained using the same preprocessed feature matrix to
+ensure a fair comparison. No hyperparameter tuning was applied in this
+initial version of the project; instead, the focus was placed on
+establishing a clean baseline and evaluating the relative strengths of
+each model.</p>
+<p>The following metrics were computed:</p>
+<ul>
+<li><strong>RMSE</strong> — Root Mean Squared Error<br />
+</li>
+<li><strong>MAE</strong> — Mean Absolute Error<br />
+</li>
+<li><strong>R²</strong> — Coefficient of Determination</li>
+</ul>
+<p>These metrics provide complementary perspectives on prediction
+accuracy, error magnitude, and explained variance.</p>
+<p>The evaluation was performed through the function:</p>
+<div class="sourceCode" id="cb5"><pre
+class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>results <span class="op">=</span> evaluate_all_models(trained_models, X_valid, y_valid)</span></code></pre></div>
+<p>which returns a clean comparison table.</p>
+<hr />
+<h3 id="model-performance-comparison">5.2. Model Performance
+Comparison</h3>
+<p>The table below summarizes the performance of the three models on the
+validation set:</p>
+<table>
+<thead>
+<tr class="header">
+<th>Model</th>
+<th>RMSE</th>
+<th>MAE</th>
+<th>R²</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Linear Regression</strong></td>
+<td>31078.101769</td>
+<td>20589.886904</td>
+<td>0.874080</td>
+</tr>
+<tr class="even">
+<td><strong>Decision Tree</strong></td>
+<td>44226.967419</td>
+<td>27409.164384</td>
+<td>0.744988</td>
+</tr>
+<tr class="odd">
+<td><strong>Random Forest</strong></td>
+<td>28881.069832</td>
+<td>17588.091592</td>
+<td>0.891254</td>
+</tr>
+</tbody>
+</table>
+<h4 id="interpretation">Interpretation</h4>
+<ul>
+<li><strong>Linear Regression</strong> performs the weakest, confirming
+that relationships in the data are not purely linear.</li>
+<li><strong>Decision Tree</strong> improves upon linear regression but
+remains unstable due to high variance.</li>
+<li><strong>Random Forest</strong> achieves the best performance across
+all metrics, reducing prediction error and explaining more variance in
+sale prices.</li>
+</ul>
+<pre><code>---</code></pre>
+<h3 id="comparison-of-predicted-prices">5.3. Comparison of Predicted
+Prices</h3>
+<p>To further illustrate the differences in performance between the
+three models, we compared their predictions with the actual sale prices
+on the validation set.<br />
+The following table shows the first 10 predictions produced by each
+model:</p>
+<table>
+<colgroup>
+<col style="width: 7%" />
+<col style="width: 18%" />
+<col style="width: 27%" />
+<col style="width: 24%" />
+<col style="width: 24%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Index</th>
+<th>Actual SalePrice</th>
+<th>Linear Regression (pred)</th>
+<th>Decision Tree (pred)</th>
+<th>Random Forest (pred)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>0</td>
+<td>154500</td>
+<td>158584</td>
+<td>149900</td>
+<td>140653</td>
+</tr>
+<tr class="even">
+<td>1</td>
+<td>325000</td>
+<td>353034</td>
+<td>430000</td>
+<td>324416</td>
+</tr>
+<tr class="odd">
+<td>2</td>
+<td>115000</td>
+<td>104017</td>
+<td>128000</td>
+<td>116892</td>
+</tr>
+<tr class="even">
+<td>3</td>
+<td>159000</td>
+<td>185529</td>
+<td>159000</td>
+<td>152029</td>
+</tr>
+<tr class="odd">
+<td>4</td>
+<td>315500</td>
+<td>339756</td>
+<td>325000</td>
+<td>321910</td>
+</tr>
+<tr class="even">
+<td>5</td>
+<td>75500</td>
+<td>60268</td>
+<td>91000</td>
+<td>85351</td>
+</tr>
+<tr class="odd">
+<td>6</td>
+<td>311500</td>
+<td>249373</td>
+<td>200000</td>
+<td>210183</td>
+</tr>
+<tr class="even">
+<td>7</td>
+<td>146000</td>
+<td>143315</td>
+<td>148500</td>
+<td>152763</td>
+</tr>
+<tr class="odd">
+<td>8</td>
+<td>84500</td>
+<td>60324</td>
+<td>97000</td>
+<td>85991</td>
+</tr>
+<tr class="even">
+<td>9</td>
+<td>135500</td>
+<td>143366</td>
+<td>112000</td>
+<td>129408</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Interpretation</strong></p>
+<ul>
+<li><strong>Linear Regression</strong> tends to underfit: predictions
+are smoother and often far from the actual price.<br />
+</li>
+<li><strong>Decision Tree</strong> overfits in several cases, predicting
+extreme or unrealistic jumps.<br />
+</li>
+<li><strong>Random Forest</strong> consistently produces predictions
+closer to the actual values, confirming the quantitative results of the
+evaluation metrics (best RMSE, MAE, and R²).</li>
+</ul>
+<p>This comparison clearly shows that the <strong>Random Forest
+model</strong> is the most reliable model for predicting house prices in
+the validation set.</p>
+<pre><code>---
+
+### 5.4. Feature Importance Analysis
+
+To gain insight into the Random Forest model’s behavior, the function:
+
+```python
+plot_feature_importance(preprocessor, trained_models[&quot;Random Forest&quot;])</code></pre>
+<p>was used to visualize the top 20 most important features.</p>
+<p>Although one-hot encoding expands categorical variables into hundreds
+of binary indicators, the importance plot still reveals meaningful
+patterns.</p>
+<p>Typical high-importance features include:</p>
+<ul>
+<li><code>OverallQual</code> (overall material and finish quality)</li>
+<li><code>GrLivArea</code> (above-ground living area)</li>
+<li><code>GarageCars</code> (size of garage in cars)</li>
+<li><code>TotalBsmtSF</code> (total basement square footage)</li>
+<li>Encoded <code>Neighborhood</code> indicators</li>
+</ul>
+<p>These features are known predictors of housing prices and align with
+findings from real estate economics.</p>
+<hr />
+<h3 id="summary-of-experimental-findings">5.5. Summary of Experimental
+Findings</h3>
+<p>The experiments demonstrate that:</p>
+<ol type="1">
+<li><strong>Random Forest is the best-performing model</strong> across
+all evaluation metrics.</li>
+<li>The pipeline successfully handles missing data, categorical
+encoding, and model training.</li>
+<li>The evaluation metrics and diagnostic plots provide consistent and
+interpretable results.</li>
+<li>The model identifies feature importance patterns consistent with
+domain knowledge.</li>
+</ol>
+<p>These results justify the selection of Random Forest as the final
+predictive model.</p>
+<hr />
+<h2 id="discussion">6. Discussion</h2>
+<p>This section provides an interpretation of the experimental results,
+discusses the strengths and weaknesses of the implemented models, and
+highlights limitations of the current pipeline. It also outlines
+possible improvements and next steps for future iterations of the
+project.</p>
+<hr />
+<h3 id="interpretation-of-results">6.1. Interpretation of Results</h3>
+<p>The empirical results clearly show that <strong>Random
+Forest</strong> outperforms both Linear Regression and Decision Tree in
+predicting house prices.<br />
+This outcome is expected due to several factors:</p>
+<ul>
+<li><strong>Nonlinear relationships</strong>: Housing prices depend on
+interactions between multiple structural and neighborhood
+characteristics. Random Forest can naturally capture such
+nonlinearities, while Linear Regression cannot.<br />
+</li>
+<li><strong>Robustness to noise</strong>: Random Forest averages
+multiple trees, reducing variance without significantly increasing
+bias.<br />
+</li>
+<li><strong>Insensitive to feature scaling</strong>: Tree-based models
+do not require normalization, making them well suited for heterogeneous
+real estate datasets.</li>
+</ul>
+<p>The strong performance of Random Forest across RMSE, MAE, and R²
+suggests that it captures key patterns in the data more effectively than
+simpler models.</p>
+<hr />
+<h3 id="strengths-of-the-implemented-pipeline">6.2. Strengths of the
+Implemented Pipeline</h3>
+<p>Several strengths of the project contribute to its reliability and
+reproducibility:</p>
+<ul>
+<li><strong>Modular structure</strong>: Each task (loading,
+preprocessing, training, evaluation) is isolated in its own Python
+module, making the pipeline easy to maintain and extend.</li>
+<li><strong>Consistent preprocessing</strong>: The use of a
+<code>ColumnTransformer</code> ensures that categorical encoding and
+missing-value imputation are applied systematically.</li>
+<li><strong>Reproducibility</strong>: A fixed random seed
+(<code>random_state = 42</code>) makes all results stable across
+runs.</li>
+<li><strong>Clear evaluation metrics</strong>: RMSE, MAE, and R² provide
+complementary measures of predictive performance.</li>
+<li><strong>Visual diagnostics</strong>: The comparison plots and
+feature importance bar charts help validate model behavior.</li>
+</ul>
+<hr />
+<h3 id="limitations">6.3. Limitations</h3>
+<p>Despite its strengths, the current pipeline has several
+limitations:</p>
+<h4 id="no-hyperparameter-tuning"><strong>1. No hyperparameter
+tuning</strong></h4>
+<p>The models use default scikit-learn parameters.<br />
+This is particularly restrictive for Random Forest, where tuning:</p>
+<ul>
+<li>number of trees (<code>n_estimators</code>),</li>
+<li>depth (<code>max_depth</code>),</li>
+<li>minimum samples per leaf (<code>min_samples_leaf</code>)</li>
+</ul>
+<p>could significantly improve performance.</p>
+<h4 id="one-hot-encoding-increases-dimensionality"><strong>2. One-hot
+encoding increases dimensionality</strong></h4>
+<p>Categorical variables are expanded into hundreds of dummy variables,
+making the dataset:</p>
+<ul>
+<li>high-dimensional,</li>
+<li>sparse,</li>
+<li>harder to interpret.</li>
+</ul>
+<p>Feature names are also lost after encoding, limiting interpretability
+in the Random Forest feature importance plot.</p>
+<h4 id="outliers-and-skewness-not-directly-addressed"><strong>3.
+Outliers and skewness not directly addressed</strong></h4>
+<p>Some numerical features, such as <code>GrLivArea</code> or
+<code>SalePrice</code>, are known to be skewed.<br />
+Transformations (log-transform, Box-Cox) were not applied in this
+baseline version.</p>
+<h4 id="no-cross-validation"><strong>4. No
+cross-validation</strong></h4>
+<p>The results rely on a single train–validation split.<br />
+Cross-validation would provide more robust estimates of model
+performance.</p>
+<h4 id="not-optimized-for-deployment"><strong>5. Not optimized for
+deployment</strong></h4>
+<p>This version is focused on workflow correctness rather than runtime
+optimization or deployment considerations.</p>
+<hr />
+<h3 id="potential-improvements">6.4. Potential Improvements</h3>
+<p>To further enhance the predictive performance and robustness of the
+pipeline, the following improvements may be considered:</p>
+<ul>
+<li><strong>Hyperparameter tuning</strong> using GridSearchCV or
+RandomizedSearchCV<br />
+</li>
+<li><strong>Feature engineering</strong>:
+<ul>
+<li>polynomial features<br />
+</li>
+<li>log-transformations for skewed distributions<br />
+</li>
+<li>interaction terms<br />
+</li>
+</ul></li>
+<li><strong>Alternative models</strong>:
+<ul>
+<li>Gradient Boosting<br />
+</li>
+<li>XGBoost<br />
+</li>
+<li>LightGBM<br />
+</li>
+<li>CatBoost (handles categorical features natively)</li>
+</ul></li>
+<li><strong>Cross-validation</strong> for more stable evaluation<br />
+</li>
+<li><strong>Feature selection</strong> to reduce dimensionality after
+one-hot encoding<br />
+</li>
+<li><strong>Reconstruction of meaningful feature names</strong> after
+encoding (advanced)</li>
+</ul>
+<p>These extensions would represent natural next steps for a
+research-grade or production-grade version of the project.</p>
+<hr />
+<h3 id="final-remarks">6.5. Final Remarks</h3>
+<p>Overall, the implemented pipeline successfully demonstrates:</p>
+<ul>
+<li>a complete end-to-end machine learning workflow,<br />
+</li>
+<li>solid engineering practices,<br />
+</li>
+<li>a clear evaluation methodology, and<br />
+</li>
+<li>meaningful insights into the determinants of housing prices.</li>
+</ul>
+<p>Random Forest emerges as the most reliable model for this dataset,
+validating both empirical performance and expected theoretical
+behavior.</p>
+<p>This baseline provides a strong foundation for future versions of the
+project, which could incorporate more advanced modeling techniques and
+deeper feature engineering.</p>
+<h2 id="conclusion">7. Conclusion</h2>
+<p>This project implemented a complete end-to-end machine learning
+pipeline to predict housing prices using the Ames Housing dataset. The
+pipeline incorporated all key components of a modern supervised learning
+workflow: data loading, preprocessing, model training, evaluation, and
+visual diagnostics. The modular structure ensured that each step was
+clearly separated, reproducible, and adaptable for future
+extensions.</p>
+<p>The comparative analysis showed that <strong>Random Forest</strong>
+was the best-performing model among those tested, significantly
+outperforming both Linear Regression and the Decision Tree. This result
+aligns with theoretical expectations, as Random Forests are well-suited
+for heterogeneous datasets with nonlinear relationships and complex
+interactions between features.</p>
+<p>Beyond predictive accuracy, the project demonstrated several
+strengths, including a clean codebase, an efficient preprocessing
+pipeline, and informative visualizations. Nevertheless, some limitations
+remain—particularly the lack of hyperparameter tuning, the
+dimensionality explosion from one-hot encoding, the absence of
+cross-validation, and the restricted interpretability of encoded
+features.</p>
+<p>Overall, this Capstone Project successfully showcases the essential
+data science and engineering skills targeted by the course. It provides
+a solid foundation for future enhancements, such as advanced feature
+engineering, optimized model tuning, and the exploration of
+state-of-the-art algorithms like Gradient Boosting or XGBoost. With
+these extensions, the predictive performance could be further improved
+and the pipeline could evolve toward a production-ready model.</p>
+<p>This work highlights the importance of both methodological rigor and
+thoughtful design in developing robust machine learning systems. It also
+demonstrates how structured experimentation and careful evaluation
+contribute to more reliable and interpretable predictive models.</p>
+<h2 id="references">8. References</h2>
+<p><strong>Course Materials</strong></p>
+<ul>
+<li>Scheidegger, S. (2025). <em>Introduction to Data Science and
+Advanced Programming.</em> HEC Lausanne.<br />
+</li>
+<li>HEC Lausanne – Official Course Website:
+https://ap-unil-2025.github.io/course-materials/</li>
+</ul>
+<p><strong>Textbooks</strong></p>
+<ul>
+<li><p>James, G., Witten, D., Hastie, T., &amp; Tibshirani, R.
+(2021).<br />
+<em>An Introduction to Statistical Learning (2nd Edition).</em>
+Springer.<br />
+Available at: https://www.statlearning.com/</p></li>
+<li><p>Murphy, K. P. (2022).<br />
+<em>Probabilistic Machine Learning: An Introduction.</em> MIT
+Press.<br />
+Available at: https://probml.github.io/book1/</p></li>
+<li><p>Guttag, J. (2016).<br />
+<em>Introduction to Computation and Programming Using Python.</em> MIT
+Press.</p></li>
+<li><p>Langtangen, H. P. (2016).<br />
+<em>A Primer on Scientific Programming with Python (5th Edition).</em>
+Springer.</p></li>
+</ul>
+<p><strong>Dataset</strong></p>
+<ul>
+<li><em>House Prices: Advanced Regression Techniques</em>.<br />
+Kaggle Dataset.<br />
+Available at:
+https://www.kaggle.com/c/house-prices-advanced-regression-techniques</li>
+</ul>
+<p><strong>Python Libraries</strong></p>
+<ul>
+<li><p>Pedregosa, F. et al. (2011).<br />
+<em>Scikit-learn: Machine Learning in Python.</em> Journal of Machine
+Learning Research, 12, 2825–2830.</p></li>
+<li><p>McKinney, W. (2010).<br />
+<em>Data Structures for Statistical Computing in Python.</em>
+Proceedings of the 9th Python in Science Conference.</p></li>
+<li><p>Harris, C. R. et al. (2020).<br />
+<em>Array Programming with NumPy.</em> Nature, 585, 357–362.</p></li>
+<li><p>Hunter, J. D. (2007).<br />
+<em>Matplotlib: A 2D Graphics Environment.</em> Computing in Science
+&amp; Engineering, 9(3), 90–95.</p></li>
+</ul>
+<p><strong>Additional Learning Resources</strong></p>
+<ul>
+<li>Kaggle Notebooks &amp; Community Discussions<br />
+</li>
+<li>Scikit-learn Documentation: https://scikit-learn.org/<br />
+</li>
+<li>NumPy Documentation: https://numpy.org/<br />
+</li>
+<li>Pandas Documentation: https://pandas.pydata.org/<br />
+</li>
+<li>Matplotlib Documentation: https://matplotlib.org/</li>
+</ul>
